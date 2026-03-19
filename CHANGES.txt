@@ -1,0 +1,12 @@
+tag e6b55e0cf860d2d78a86baee9175ab6710d1105e release-1.0.3
+Author:	ssteph <stephan.scheerer@gmx.net>
+Date:	Wed Jan 21 21:46:22 2026 +0100
+
+fixed icons
+
+commit 99d3f8e87b4ebc3338764814310dc5390fb53125
+Author: ssteph <stephan.scheerer@gmx.net>
+Date:   Wed Jan 21 21:46:01 2026 +0100
+
+    fixed icon texture retrieval
+

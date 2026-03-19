@@ -1,0 +1,17 @@
+## Interface: 120000, 120001
+## Title: CDM Spell Hooks
+## Notes: Create arbitrary CDM UI elements.
+## SavedVariables: CDMSpellHooksDB
+
+Libs\libs.xml
+
+Media.lua
+Modules\Init.lua
+Modules\Utils.lua
+Modules\Scanner.lua
+Modules\Display.lua
+
+CDMSpellHooks.lua
+ConfigUI.lua
+SlashCommands.lua
+
