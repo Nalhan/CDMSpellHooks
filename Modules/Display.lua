@@ -209,7 +209,7 @@ end
 
 function CDMPH:CreateTextDisplay(configID, config)
     local f = CreateFrame("Frame", nil, UIParent)
-    f:SetSize(128, 32)
+    f:SetSize(config.width or 64, config.height or 64)
 
     if config.point and config.x and config.y then
         f:ClearAllPoints()
@@ -220,14 +220,41 @@ function CDMPH:CreateTextDisplay(configID, config)
 
     f:SetFrameStrata(config.strata or "MEDIUM")
 
-    local text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    text:SetPoint(config.justify or "LEFT")
-    text:SetJustifyH(config.justify or "LEFT")
-    text:SetTextColor(config.r or 1, config.g or 1, config.b or 1, config.a or 1)
-    text:SetFont(config.font or StandardTextFont, config.fontSize or 14, "OUTLINE")
+    local display = {
+        frame = f,
+        config = config,
+        id = configID
+    }
+
+    local dtype = config.displayType or "text"
+
+    if dtype == "icon" then
+        display.iconTex = f:CreateTexture(nil, "ARTWORK")
+        display.iconTex:SetAllPoints(f)
+        display.cooldown = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+        display.cooldown:SetAllPoints(f)
+        display.textStr = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        display.textStr:SetPoint("CENTER", f, "CENTER")
+    elseif dtype == "progress" then
+        display.bar = CreateFrame("StatusBar", nil, f)
+        display.bar:SetAllPoints(f)
+        display.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        display.barBg = display.bar:CreateTexture(nil, "BACKGROUND")
+        display.barBg:SetAllPoints(display.bar)
+        display.barBg:SetColorTexture(0, 0, 0, 0.5)
+        display.textStr = display.bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        display.textStr:SetPoint("CENTER", display.bar, "CENTER")
+    else
+        display.textStr = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        display.textStr:SetPoint(config.justify or "LEFT")
+        display.textStr:SetJustifyH(config.justify or "LEFT")
+    end
+
+    display.textStr:SetTextColor(config.r or 1, config.g or 1, config.b or 1, config.a or 1)
+    display.textStr:SetFont(config.font or StandardTextFont, config.fontSize or 14, "OUTLINE")
 
     f.displayID = configID
-    f.editModeName = "Text: " .. (config.name or configID)
+    f.editModeName = "Display: " .. (config.name or configID)
 
     local function OnFrameReposition(frame, layoutName, point, x, y)
         if frame.displayID and CDMSpellHooksDB and CDMSpellHooksDB.Displays[frame.displayID] then
@@ -239,22 +266,15 @@ function CDMPH:CreateTextDisplay(configID, config)
     end
 
     LibEQOL:AddFrame(f, OnFrameReposition, {
-        name = "Text: " .. (config.name or configID),
+        name = "Display: " .. (config.name or configID),
     })
 
     LibEQOL:AddFrameSettings(f, GetFrameSettings(configID, config))
 
-    local display = {
-        frame = f,
-        textStr = text,
-        config = config,
-        id = configID
-    }
-
     CDM.textDisplays[configID] = display
     CDM:UpdateCurves(display)
 
-    if CDMPH.Debug then CDMPH:Debug("Text Display Created: " .. configID) end
+    if CDMPH.Debug then CDMPH:Debug("Display Created: " .. configID) end
     return display
 end
 
@@ -282,11 +302,25 @@ function CDMPH:RefreshTextDisplays()
     for id, config in pairs(CDMSpellHooksDB.Displays) do
         local display = CDM.textDisplays[id]
         if not display then
-            -- CreateTextDisplay automatically inserts into CDM.textDisplays
             self:CreateTextDisplay(id, config)
         else
-            display.config = config
-            CDM:UpdateCurves(display)
+            local oldType = "text"
+            if display.iconTex then oldType = "icon"
+            elseif display.bar then oldType = "progress" end
+            local newType = config.displayType or "text"
+
+            if oldType ~= newType then
+                display.frame:Hide()
+                -- Unregister from LibEQOL manually...
+                -- But LibEQOL frames stay until reload, so we'll just abandon it and recreate.
+                CDM.textDisplays[id] = self:CreateTextDisplay(id, config)
+                -- Best effort to stop old frame interactions
+                display.frame:SetScript("OnUpdate", nil)
+                display.frame:EnableMouse(false)
+            else
+                display.config = config
+                CDM:UpdateCurves(display)
+            end
         end
     end
 
@@ -410,10 +444,86 @@ function CDM:UpdateTextDisplays()
             display.textStr:SetTextColor(config.r or 1, config.g or 1, config.b or 1, config.a or 1)
         end
         display.textStr:SetFont(font, config.fontSize or 14, "OUTLINE")
-        display.textStr:ClearAllPoints()
-        display.textStr:SetPoint(config.justify or "LEFT")
-        display.textStr:SetJustifyH(config.justify or "LEFT")
+        if config.displayType ~= "icon" and config.displayType ~= "progress" then
+            display.textStr:ClearAllPoints()
+            display.textStr:SetPoint(config.justify or "LEFT")
+            display.textStr:SetJustifyH(config.justify or "LEFT")
+        end
         display.frame:SetFrameStrata(config.strata or "MEDIUM")
+        display.frame:SetSize(config.width or 64, config.height or 64)
+
+        local dtype = config.displayType or "text"
+        if dtype == "icon" then
+            local spellIDInfo = C_Spell.GetSpellInfo(tonumber(config.spellID) or 0)
+            if display.iconTex and spellIDInfo then
+                display.iconTex:SetTexture(spellIDInfo.iconID)
+            end
+            if config.mode == "missing" then
+                if display.iconTex then
+                    local isMissingColor = text == (config.formatStr or "MISSING")
+                    display.iconTex:SetDesaturated(isMissingColor)
+                    if isMissingColor then
+                        display.iconTex:SetVertexColor(0.5, 0.5, 0.5)
+                    else
+                        display.iconTex:SetVertexColor(1, 1, 1)
+                    end
+                end
+                if display.cooldown then display.cooldown:Clear() end
+            elseif config.mode == "duration" then
+                if frame and frame.auraInstanceID then
+                    local dur = C_UnitAuras.GetAuraDuration("player", frame.auraInstanceID) or
+                            C_UnitAuras.GetAuraDuration("target", frame.auraInstanceID)
+                    if dur and display.cooldown then
+                        display.cooldown:SetCooldown(dur.expirationTime - dur.duration, dur.duration)
+                    end
+                elseif config.preview or inEditMode then
+                    if display.cooldown then
+                        display.cooldown:SetCooldown(GetTime() - 3, 10)
+                    end
+                elseif display.cooldown then
+                    display.cooldown:Clear()
+                end
+            end
+        elseif dtype == "progress" then
+            if config.mode == "duration" then
+                if frame and frame.auraInstanceID then
+                     local dur = C_UnitAuras.GetAuraDuration("player", frame.auraInstanceID) or
+                            C_UnitAuras.GetAuraDuration("target", frame.auraInstanceID)
+                     if dur and display.bar then
+                         display.bar:SetMinMaxValues(0, dur.duration)
+                         display.bar:SetValue(dur:GetRemainingDuration())
+                     end
+                elseif config.preview or inEditMode then
+                     local timeLeft = 10 - (GetTime() % 10)
+                     if display.bar then
+                         display.bar:SetMinMaxValues(0, 10)
+                         display.bar:SetValue(timeLeft)
+                     end
+                else
+                     if display.bar then display.bar:SetValue(0) end
+                end
+            elseif config.mode == "stacks" then
+                local stacks = tonumber(text) or 0
+                if display.bar then
+                    display.bar:SetMinMaxValues(0, config.maxStacks or 5)
+                    display.bar:SetValue(stacks)
+                end
+            elseif config.mode == "missing" then
+                if display.bar then
+                    display.bar:SetMinMaxValues(0, 1)
+                    local isMissingColor = text == (config.formatStr or "MISSING")
+                    display.bar:SetValue(isMissingColor and 0 or 1)
+                end
+            end
+            if display.bar then
+                if colorSet then
+                    local r, g, b, a = display.textStr:GetTextColor()
+                    display.bar:SetStatusBarColor(r, g, b, a)
+                else
+                    display.bar:SetStatusBarColor(config.r or 1, config.g or 1, config.b or 1, config.a or 1)
+                end
+            end
+        end
         end
     end
 end

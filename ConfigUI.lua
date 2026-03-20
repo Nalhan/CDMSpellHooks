@@ -172,6 +172,78 @@ function CDMPH.ConfigUI:CreatePanel()
             type = "select",
             get = function()
                 local c = GetSelectedConfig()
+                local dtype = c and c.displayType or "text"
+                if dtype == "icon" then return 2
+                elseif dtype == "progress" then return 3
+                else return 1 end
+            end,
+            values = function()
+                return {
+                    {
+                        label = "Text",
+                        value = 1,
+                        onclick = function()
+                            local c = GetSelectedConfig()
+                            if c then c.displayType = "text"; SafeUpdate() end
+                        end
+                    },
+                    {
+                        label = "Icon",
+                        value = 2,
+                        onclick = function()
+                            local c = GetSelectedConfig()
+                            if c then c.displayType = "icon"; SafeUpdate() end
+                        end
+                    },
+                    {
+                        label = "Progress Bar",
+                        value = 3,
+                        onclick = function()
+                            local c = GetSelectedConfig()
+                            if c then c.displayType = "progress"; SafeUpdate() end
+                        end
+                    }
+                }
+            end,
+            name = "Display Type",
+            desc = "The type of widget to render.",
+        },
+        {
+            type = "range",
+            get = function()
+                local c = GetSelectedConfig()
+                return c and c.width or 64
+            end,
+            set = function(self, fixedValue, value)
+                local c = GetSelectedConfig()
+                if c then c.width = value; SafeUpdate() end
+            end,
+            min = 8,
+            max = 512,
+            step = 1,
+            name = "Width",
+            desc = "Width of the display block.",
+        },
+        {
+            type = "range",
+            get = function()
+                local c = GetSelectedConfig()
+                return c and c.height or 64
+            end,
+            set = function(self, fixedValue, value)
+                local c = GetSelectedConfig()
+                if c then c.height = value; SafeUpdate() end
+            end,
+            min = 8,
+            max = 512,
+            step = 1,
+            name = "Height",
+            desc = "Height of the display block.",
+        },
+        {
+            type = "select",
+            get = function()
+                local c = GetSelectedConfig()
                 if not c then return 1 end
 
                 local currentID = tonumber(c.spellID) or 0
