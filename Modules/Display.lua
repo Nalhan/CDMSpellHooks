@@ -50,6 +50,26 @@ local function GetFrameSettings(configID, config)
     local ST = LibEQOL.SettingType
     return {
         {
+            kind = ST.Checkbox,
+            name = "Preview Mode",
+            get = function()
+                local c = GetConfig(configID)
+                return c and c.preview or false
+            end,
+            set = function(layout, value)
+                local c = GetConfig(configID)
+                if c then
+                    c.preview = value
+                    CDM:UpdateTextDisplays()
+                    if CDMPH.ConfigUI and CDMPH.ConfigUI.Panel and CDMPH.ConfigUI.Panel:IsShown() and CDMPH.ConfigUI.SelectedID == configID then
+                        if CDMPH.ConfigUI.RightPanel and CDMPH.ConfigUI.RightPanel.RefreshOptions then
+                            CDMPH.ConfigUI.RightPanel:RefreshOptions()
+                        end
+                    end
+                end
+            end,
+        },
+        {
             kind = ST.Dropdown,
             name = "Spell",
             get = function()
@@ -169,6 +189,70 @@ local function GetFrameSettings(configID, config)
             hasOpacity = true,
         },
         {
+            kind = ST.CheckboxColor,
+            name = "Threshold Color",
+            get = function()
+                local c = GetConfig(configID)
+                return c and c.useThresholdColor or false
+            end,
+            set = function(layout, value)
+                local c = GetConfig(configID)
+                if c then
+                    c.useThresholdColor = value
+                    CDM:UpdateCurves(CDM.textDisplays[configID])
+                    CDM:UpdateTextDisplays()
+                    if CDMPH.ConfigUI and CDMPH.ConfigUI.Panel and CDMPH.ConfigUI.Panel:IsShown() and CDMPH.ConfigUI.SelectedID == configID then
+                        if CDMPH.ConfigUI.RightPanel and CDMPH.ConfigUI.RightPanel.RefreshOptions then
+                            CDMPH.ConfigUI.RightPanel:RefreshOptions()
+                        end
+                    end
+                end
+            end,
+            colorGet = function()
+                local c = GetConfig(configID)
+                if c then return c.thresholdR or 1, c.thresholdG or 0, c.thresholdB or 0, c.thresholdA or 1 end
+                return 1, 0, 0, 1
+            end,
+            colorSet = function(layout, r, g, b, a)
+                local c = GetConfig(configID)
+                if c then
+                    c.thresholdR, c.thresholdG, c.thresholdB, c.thresholdA = r, g, b, a
+                    CDM:UpdateCurves(CDM.textDisplays[configID])
+                    CDM:UpdateTextDisplays()
+                    if CDMPH.ConfigUI and CDMPH.ConfigUI.Panel and CDMPH.ConfigUI.Panel:IsShown() and CDMPH.ConfigUI.SelectedID == configID then
+                        if CDMPH.ConfigUI.RightPanel and CDMPH.ConfigUI.RightPanel.RefreshOptions then
+                            CDMPH.ConfigUI.RightPanel:RefreshOptions()
+                        end
+                    end
+                end
+            end,
+            hasOpacity = true,
+        },
+        {
+            kind = ST.Slider,
+            name = "Threshold Percent",
+            get = function()
+                local c = GetConfig(configID)
+                return c and c.thresholdPercent or 20
+            end,
+            set = function(layout, value)
+                local c = GetConfig(configID)
+                if c then
+                    c.thresholdPercent = value
+                    CDM:UpdateCurves(CDM.textDisplays[configID])
+                    CDM:UpdateTextDisplays()
+                    if CDMPH.ConfigUI and CDMPH.ConfigUI.Panel and CDMPH.ConfigUI.Panel:IsShown() and CDMPH.ConfigUI.SelectedID == configID then
+                        if CDMPH.ConfigUI.RightPanel and CDMPH.ConfigUI.RightPanel.RefreshOptions then
+                            CDMPH.ConfigUI.RightPanel:RefreshOptions()
+                        end
+                    end
+                end
+            end,
+            minValue = 0,
+            maxValue = 100,
+            valueStep = 1,
+        },
+        {
             kind = ST.Dropdown,
             name = "Strata",
             get = function()
@@ -203,6 +287,108 @@ local function GetFrameSettings(configID, config)
                 end
             end,
             values = { { text = "LEFT" }, { text = "CENTER" }, { text = "RIGHT" } },
+        },
+        {
+            kind = ST.Dropdown,
+            name = "Class",
+            get = function()
+                local c = GetConfig(configID)
+                local classID = c and c.load_class or 0
+                if classID == 0 then return "Any Class" end
+                local name = GetClassInfo(classID)
+                return name or "Any Class"
+            end,
+            set = function(layout, value)
+                local c = GetConfig(configID)
+                if c then
+                    c.load_class = 0
+                    for i = 1, GetNumClasses() do
+                        if GetClassInfo(i) == value then
+                            c.load_class = i
+                            break
+                        end
+                    end
+                    c.load_spec = 0
+                    CDM:UpdateTextDisplays()
+                    if CDMPH.ConfigUI and CDMPH.ConfigUI.Panel and CDMPH.ConfigUI.Panel:IsShown() and CDMPH.ConfigUI.SelectedID == configID then
+                        if CDMPH.ConfigUI.RightPanel and CDMPH.ConfigUI.RightPanel.RefreshOptions then
+                            CDMPH.ConfigUI.RightPanel:RefreshOptions()
+                        end
+                    end
+                end
+            end,
+            generator = function(owner, rootDescription, data)
+                local t = { { label = "Any Class", value = 0 } }
+                for i = 1, GetNumClasses() do
+                    local name, _, id = GetClassInfo(i)
+                    table.insert(t, { label = name, value = id })
+                end
+                table.sort(t, function(a, b)
+                    if a.value == 0 then return true end
+                    if b.value == 0 then return false end
+                    return a.label < b.label
+                end)
+                for _, v in ipairs(t) do
+                    rootDescription:CreateRadio(v.label, function()
+                        return data.get() == v.label
+                    end, function()
+                        data.set(nil, v.label)
+                    end)
+                end
+            end,
+        },
+        {
+            kind = ST.Dropdown,
+            name = "Spec",
+            get = function()
+                local c = GetConfig(configID)
+                local specID = c and c.load_spec or 0
+                if specID == 0 then return "Any Spec" end
+                local _, name = GetSpecializationInfoByID(specID)
+                return name or "Any Spec"
+            end,
+            set = function(layout, value)
+                local c = GetConfig(configID)
+                if c then
+                    c.load_spec = 0
+                    local classID = c.load_class or 0
+                    if classID ~= 0 then
+                        local numSpecs = C_SpecializationInfo.GetNumSpecializationsForClassID(classID)
+                        for i = 1, numSpecs do
+                            local id, name = GetSpecializationInfoForClassID(classID, i)
+                            if name == value then
+                                c.load_spec = id
+                                break
+                            end
+                        end
+                    end
+                    CDM:UpdateTextDisplays()
+                    if CDMPH.ConfigUI and CDMPH.ConfigUI.Panel and CDMPH.ConfigUI.Panel:IsShown() and CDMPH.ConfigUI.SelectedID == configID then
+                        if CDMPH.ConfigUI.RightPanel and CDMPH.ConfigUI.RightPanel.RefreshOptions then
+                            CDMPH.ConfigUI.RightPanel:RefreshOptions()
+                        end
+                    end
+                end
+            end,
+            generator = function(owner, rootDescription, data)
+                local c = GetConfig(configID)
+                local classID = c and c.load_class or 0
+                local t = { { label = classID == 0 and "N/A (Any Class)" or "Any Spec", value = 0 } }
+                if classID ~= 0 then
+                    local numSpecs = C_SpecializationInfo.GetNumSpecializationsForClassID(classID)
+                    for i = 1, numSpecs do
+                        local id, name = GetSpecializationInfoForClassID(classID, i)
+                        table.insert(t, { label = name, value = id })
+                    end
+                end
+                for _, v in ipairs(t) do
+                    rootDescription:CreateRadio(v.label, function()
+                        return data.get() == v.label
+                    end, function()
+                        data.set(nil, v.label)
+                    end)
+                end
+            end,
         },
     }
 end
