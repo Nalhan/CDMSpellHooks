@@ -546,6 +546,25 @@ function CDMPH.ConfigUI:CreatePanel()
             name = "Threshold Color",
         },
         {
+            type = "textentry",
+            get = function()
+                local c = GetSelectedConfig()
+                return c and c.stackColorsStr or ""
+            end,
+            set = function(self, fixedValue, value)
+                local c = GetSelectedConfig()
+                if c then
+                    c.stackColorsStr = value
+                    if CDMPH.CDM and CDMPH.ConfigUI.SelectedID then
+                        CDMPH.CDM:UpdateCurves(CDMPH.CDM.textDisplays[CDMPH.ConfigUI.SelectedID])
+                    end
+                    SafeUpdate()
+                end
+            end,
+            name = "Stack Colors (Curve)",
+            desc = "Format: Stack=Hex (e.g. 1=FF0000, 3=00FF00)",
+        },
+        {
             type = "select",
             get = function()
                 local c = GetSelectedConfig()

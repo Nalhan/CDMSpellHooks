@@ -300,6 +300,38 @@ end
 
 function CDM:UpdateCurves(display)
     local config = display.config
+
+    if config.stackColorsStr and config.stackColorsStr ~= "" then
+        if not display.stackCurves then
+            display.stackCurves = {
+                r = C_CurveUtil.CreateCurve(),
+                g = C_CurveUtil.CreateCurve(),
+                b = C_CurveUtil.CreateCurve(),
+            }
+        end
+        display.stackCurves.r:ClearPoints()
+        display.stackCurves.g:ClearPoints()
+        display.stackCurves.b:ClearPoints()
+        display.stackCurves.r:SetType(Enum.LuaCurveType.Step)
+        display.stackCurves.g:SetType(Enum.LuaCurveType.Step)
+        display.stackCurves.b:SetType(Enum.LuaCurveType.Step)
+        
+        local found = false
+        for stackStr, hexStr in config.stackColorsStr:gmatch("(%d+)%s*=%s*([a-fA-F0-9]+)") do
+            local stack = tonumber(stackStr)
+            if stack then
+                local r, g, b, a = CDMPH:HexToRGB(hexStr)
+                display.stackCurves.r:AddPoint(stack, r)
+                display.stackCurves.g:AddPoint(stack, g)
+                display.stackCurves.b:AddPoint(stack, b)
+                found = true
+            end
+        end
+        if not found then display.stackCurves = nil end
+    else
+        display.stackCurves = nil
+    end
+
     if not config.useThresholdColor then
         display.curves = nil
         return
@@ -359,6 +391,13 @@ function CDM:UpdateTextDisplays()
             local mode = config.mode or "duration"
             if mode == "stacks" then
                 local stacks = math.floor((GetTime() % 5) + 1)
+                if display.stackCurves then
+                    local r = display.stackCurves.r:Evaluate(stacks)
+                    local g = display.stackCurves.g:Evaluate(stacks)
+                    local b = display.stackCurves.b:Evaluate(stacks)
+                    display.textStr:SetTextColor(r, g, b, config.a or 1)
+                    colorSet = true
+                end
                 text = string.format(config.formatStr or "%d", stacks)
             elseif mode == "missing" then
                 text = config.formatStr or "MISSING"
@@ -385,6 +424,13 @@ function CDM:UpdateTextDisplays()
                     local aura = C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraInstanceId)
                     if aura then
                         local stacks = aura.applications or 0
+                        if display.stackCurves then
+                            local r = display.stackCurves.r:Evaluate(stacks)
+                            local g = display.stackCurves.g:Evaluate(stacks)
+                            local b = display.stackCurves.b:Evaluate(stacks)
+                            display.textStr:SetTextColor(r, g, b, config.a or 1)
+                            colorSet = true
+                        end
                         text = string.format(config.formatStr or "%d", stacks)
                     end
                 else

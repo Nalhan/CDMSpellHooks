@@ -11,6 +11,27 @@ function CDMPH:Debug(msg)
     end
 end
 
+function CDMPH:HexToRGB(hex)
+    if not hex then return 1, 1, 1, 1 end
+    hex = hex:gsub("#", "")
+    local a, r, g, b
+    if #hex == 8 then
+        a = tonumber(hex:sub(1,2), 16) / 255
+        r = tonumber(hex:sub(3,4), 16) / 255
+        g = tonumber(hex:sub(5,6), 16) / 255
+        b = tonumber(hex:sub(7,8), 16) / 255
+    elseif #hex == 6 then
+        a = 1
+        r = tonumber(hex:sub(1,2), 16) / 255
+        g = tonumber(hex:sub(3,4), 16) / 255
+        b = tonumber(hex:sub(5,6), 16) / 255
+    else
+        return 1, 1, 1, 1
+    end
+    if not r or not g or not b then return 1, 1, 1, 1 end
+    return r, g, b, a
+end
+
 function CDMPH.CDM:FindUnitId(unitNameToTest)
     local num = GetNumGroupMembers()
 
